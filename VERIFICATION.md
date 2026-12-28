@@ -27,6 +27,39 @@ The [MoonBit example](cmd/notes/main.mbt) moves one citation between notes witho
 
 This is a deterministic model, not a test of Word or Zotero clients. Use copies of documents locally and do not post private files. Moving between body, footnotes and endnotes crosses independently audited sections. See [supported structures](DOCX.md).
 
+## Same count, same label, different work
+
+Run `python3 -B tools/test_roundtrip.py`. In the original fixture, footnote 2
+paragraph 2 displays `[7]`. The test changes the item identity in the hidden
+instruction while preserving the citation ID and every visible footnote
+text run. Both files still contain six citations across the three sections.
+Counting fields or comparing visible labels alone misses this edit.
+The reader must locate exactly one `ITEMS_CHANGED` there. It cannot decide
+whether the substitution was intentional or whether the source is correct.
+
+## Word save and reopen check
+
+In a local automated check with Microsoft Word 16.0, both synthetic DOCX
+files generated with `--notes` were opened read-only and saved under fresh
+names in Word's default DOCX format. The full comparison JSON was identical
+before and after the round trip, including the note locations. Comparing each
+input with its own saved copy retained 3/2/1 citations (body/footnotes/endnotes)
+for the original and 2/2/0 for the revision, with no changes or issues.
+This checks the Word file conversion, not a live Zotero refresh. No personal
+library, manuscript or add-in commands were used.
+
+To repeat this separately from CI, generate the pair as described in the
+[README](README.md#check-footnotes-and-endnotes). In Word, save each under a
+new name as a Word document (.docx), leaving the source files intact. Compare
+the two originals, then the two saved copies, using `tools/compare.py` with
+`--notes`. Check all three sections, not only the top-level body. Also compare
+each original against its own saved copy. Record any differences with the
+Word version, save format and affected section.
+
+**Report label.** The HTML tool in the published 0.2.0 archive displays
+0.1.0 in its header. Only the display label is affected. The repository
+renderer now reads the version from `moon.mod`. Existing reports are unchanged.
+
 ## Related work
 
 [mooncite 0.1.2](https://mooncakes.io/docs/yujieMamba/mooncite@0.1.2) ([source](https://github.com/yujieMamba/mooncite), Apache-2.0) renders citations. [office-lib 0.8.3](https://mooncakes.io/docs/moonbitlang/office-lib@0.8.3) ([source](https://github.com/moonbitlang/office.mbt), Apache-2.0) provides general document tooling. This library audits changes to active fields across revisions. The [Zotero integration source](https://github.com/zotero/zotero/blob/main/chrome/content/zotero/xpcom/integration.js) was consulted for the field convention ([license](https://github.com/zotero/zotero/blob/main/COPYING), AGPLv3). No source code from these three projects is bundled or linked.

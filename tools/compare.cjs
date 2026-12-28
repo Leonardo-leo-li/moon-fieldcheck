@@ -30,12 +30,22 @@ function section(r,label,isNote=false){
  '<section><table><thead><tr><th>提示</th><th>原稿</th><th>新版</th><th>复核方法</th></tr></thead><tbody>'+
  (items.map(row).join('')||'<tr><td colspan="4">已解析范围内未报告变化。请另行核对书目和未覆盖的内容。</td></tr>')+'</tbody></table></section>';
 }
+function moduleVersion(){
+ // Limit the header to a numeric release or a SemVer-style pre-release.
+ // A standalone renderer without its manifest should still produce a report.
+ try{
+   const manifest=fs.readFileSync(path.join(__dirname,'../moon.mod'),'utf8');
+   const found=/^version[ \t]*=[ \t]*"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?)"[ \t]*$/m.exec(manifest);
+   if(found)return found[1];
+ }catch{}
+ return '版本未知';
+}
 function render(r){
  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
  '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;;style-src &#39;unsafe-inline&#39;;base-uri &#39;none&#39;">'+
  '<title>MoonFieldCheck · 引文域复核</title><style>'+
  '*{box-sizing:border-box}body{background:#f4f2ec;margin:0 auto;color:#24394b;max-width:1000px;padding:5vw 22px;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}header{display:flex;justify-content:space-between;font-weight:700;border-bottom:1px solid #acb6bd;padding-bottom:12px}header span{color:#596d78;font-size:13px}h1{font-size:clamp(25px,4vw,40px);letter-spacing:-.5px;margin:24px 0 8px}p{margin:6px 0 18px;color:#526273}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:#d7dce1;border:1px solid #d7dce1;border-radius:12px;overflow:hidden}article div{padding:14px;background:white}b{display:block;font-size:26px;font-variant-numeric:tabular-nums;color:#155e57}section{overflow:auto}table{border-collapse:collapse;width:100%;background:white;white-space:nowrap}td,th{padding:12px;text-align:left;border-bottom:1px solid #d3d9e2}th{background:#203b53;color:white}td:first-child{font-weight:600;color:#93421f}aside{background:#fff1d8;color:#6d410e;padding:12px 20px;margin:14px 0}h2{font-size:20px;margin-top:25px}footer{font-size:14px;color:#576675;margin-top:24px}tr{break-inside:avoid}@media print{body{padding:0;background:white}th{color:#162b35}section{overflow:visible}table{white-space:normal}}</style>'+
- '<header>MoonFieldCheck <span>0.1.0　/　离线对照</span></header><main><h1>两版文档的 Zotero 引文域</h1>'+
+ '<header>MoonFieldCheck <span>'+moduleVersion()+'　/　离线对照</span></header><main><h1>两版文档的 Zotero 引文域</h1>'+
  (r.notes?'<p>正文、脚注和尾注分别比较。脚注与尾注按各自在正文中出现的顺序编号，每条注释从第 1 段重新计数。编号可能与 Word 页面显示不同。跨区移动可能表现为缺失和新增，也可能显示为疑似标识变化。有结构异常的区域会暂停对未匹配引文的判断。</p>':'<p>本次只核对正文。脚注和尾注未纳入。</p>')+
  section(r,'正文')+
  (r.notes?section(r.notes.footnotes,'脚注',true)+section(r.notes.endnotes,'尾注',true):'')+
