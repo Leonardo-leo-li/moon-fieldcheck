@@ -1,7 +1,9 @@
 ///|
 fn ascii_digits(text : String) -> Bool {
   for c in text.iter() {
-    if !c.is_ascii_digit() { return false }
+    if !c.is_ascii_digit() {
+      return false
+    }
   }
   text != ""
 }
@@ -28,13 +30,19 @@ priv enum Instruction {
 ///|
 fn recognize(text : String) -> Instruction {
   let (first, rest) = token(text.to_string_view())
-  if first != "ADDIN" { return Ordinary }
+  if first != "ADDIN" {
+    return Ordinary
+  }
   let (kind, payload) = token(rest)
   match kind {
     "ZOTERO_BIBL" => Bibliography
     "ZOTERO_ITEM" => {
       let (marker, body) = token(payload)
-      if marker == "CSL_CITATION" { Citation(body) } else { Citation(payload) }
+      if marker == "CSL_CITATION" {
+        Citation(body)
+      } else {
+        Citation(payload)
+      }
     }
     _ => Ordinary
   }
@@ -42,9 +50,13 @@ fn recognize(text : String) -> Instruction {
 
 ///|
 fn stable_id(id : String) -> Bool {
-  if id == "" || id.length() > 512 { return false }
+  if id == "" || id.length() > 512 {
+    return false
+  }
   for c in id.iter() {
-    if c.is_whitespace() || c.is_control() { return false }
+    if c.is_whitespace() || c.is_control() {
+      return false
+    }
   }
   true
 }
@@ -55,14 +67,25 @@ fn stable_id(id : String) -> Bool {
 fn item_key(item : @json.Json) -> String? {
   guard item is Object(data) else { return None }
   match data.get("uris") {
-    Some(Array([String(uri), ..])) => if uri.trim().length() > 0 {
-      return Some("u:" + uri)
-    }
+    Some(Array([String(uri), ..])) =>
+      if uri.trim().length() > 0 {
+        return Some("u:" + uri)
+      }
     _ => ()
   }
   match data.get("id") {
-    Some(String(key)) => if key.trim().length() > 0 { Some("s:" + key) } else { None }
-    Some(Number(_, repr=Some(raw))) => if ascii_digits(raw) { Some("n:" + raw) } else { None }
+    Some(String(key)) =>
+      if key.trim().length() > 0 {
+        Some("s:" + key)
+      } else {
+        None
+      }
+    Some(Number(_, repr=Some(raw))) =>
+      if ascii_digits(raw) {
+        Some("n:" + raw)
+      } else {
+        None
+      }
     _ => None
   }
 }
@@ -71,8 +94,12 @@ fn item_key(item : @json.Json) -> String? {
 // Stable set encoding. JSON string escaping prevents accidental collisions
 // between a single identifier containing punctuation and several identifiers.
 fn item_set(value : @json.Json?) -> Result[String, String] {
-  guard value is Some(Array(items)) else { return Err("INVALID_CITATION_ITEMS") }
-  if items.is_empty() { return Err("INVALID_CITATION_ITEMS") }
+  guard value is Some(Array(items)) else {
+    return Err("INVALID_CITATION_ITEMS")
+  }
+  if items.is_empty() {
+    return Err("INVALID_CITATION_ITEMS")
+  }
   let seen : Map[String, Bool] = Map::from_array([])
   let keys : Array[String] = []
   for item in items {
@@ -90,7 +117,7 @@ fn item_set(value : @json.Json?) -> Result[String, String] {
 priv struct Hit {
   id : String
   signature : String
-  paragraph : Int
+  paragraph : Int32
 }
 
 ///|
@@ -103,7 +130,7 @@ priv struct Document {
 
 ///|
 fn read_document(
-  events : Array[(String, Int, String)],
+  events : Array[(String, Int32, String)],
   side : String,
   issues : Array[Issue],
 ) -> Document {
@@ -111,12 +138,18 @@ fn read_document(
   let fields = frames(events, side, issues)
   let mut citations = 0
   let mut bibliographies = 0
-  let first : Map[String, Int] = Map::from_array([])
+  let first : Map[String, Int32] = Map::from_array([])
   let repeated : Map[String, Bool] = Map::from_array([])
   let candidates : Array[Hit] = []
   for frame in fields {
-    fn record(code : String, related : Int) -> Unit {
-      issues.push({ side, code, paragraph: frame.paragraph, field: frame.ordinal, related })
+    fn record(code : String, related : Int32) -> Unit {
+      issues.push({
+        side,
+        code,
+        paragraph: frame.paragraph,
+        field: frame.ordinal,
+        related,
+      })
     }
     match recognize(frame.instruction.to_string()) {
       Ordinary => ()
@@ -152,9 +185,10 @@ fn read_document(
         }
         match item_set(data.get("citationItems")) {
           Err(code) => record(code, 0)
-          Ok(signature) => if !frame.broken && id != "" {
-            candidates.push({ id, signature, paragraph: frame.paragraph })
-          }
+          Ok(signature) =>
+            if !frame.broken && id != "" {
+              candidates.push({ id, signature, paragraph: frame.paragraph, })
+            }
         }
       }
     }
@@ -168,9 +202,11 @@ fn read_document(
     }
   }
   let summary : Summary = {
-    fields: fields.length(), citations, bibliographies,
+    fields: fields.length(),
+    citations,
+    bibliographies,
     other: fields.length() - citations - bibliographies,
     stable: ordered.length(),
   }
-  { summary, ordered, unique, complete: issues.length() == start }
+  { summary, ordered, unique, complete: issues.length() == start, }
 }

@@ -20,7 +20,7 @@ fn unpaired(doc : Document, other : Document) -> Map[String, Hit?] {
 fn document(text : String, side : String, issues : Array[Issue]) -> Document? {
   match decode(text) {
     Err(code) => {
-      issues.push({ side, code, paragraph: 0, field: 0, related: 0 })
+      issues.push({ side, code, paragraph: 0, field: 0, related: 0, })
       None
     }
     Ok(events) => Some(read_document(events, side, issues))
@@ -31,7 +31,7 @@ fn document(text : String, side : String, issues : Array[Issue]) -> Document? {
 fn summarize(doc : Document?) -> Summary {
   match doc {
     Some(value) => value.summary
-    None => { fields: 0, citations: 0, bibliographies: 0, other: 0, stable: 0 }
+    None => { fields: 0, citations: 0, bibliographies: 0, other: 0, stable: 0, }
   }
 }
 
@@ -53,28 +53,41 @@ pub fn inspect_fields(before : String, after : String) -> Report {
       let complete = old.complete && current.complete
       for hit in old.ordered {
         match current.unique.get(hit.id) {
-          Some(next) => {
+          Some(next) =>
             if hit.signature == next.signature {
               unchanged += 1
             } else {
-              changes.push({ code: "ITEMS_CHANGED", before: hit.paragraph, after: next.paragraph })
+              changes.push({
+                code: "ITEMS_CHANGED",
+                before: hit.paragraph,
+                after: next.paragraph,
+              })
             }
-          }
-          None => if complete {
-            match (from.get(hit.signature), to.get(hit.signature)) {
-              (Some(Some(_)), Some(Some(next))) => {
-                paired[next.id] = true
-                changes.push({ code: "ID_CHANGED", before: hit.paragraph, after: next.paragraph })
+          None =>
+            if complete {
+              match (from.get(hit.signature), to.get(hit.signature)) {
+                (Some(Some(_)), Some(Some(next))) => {
+                  paired[next.id] = true
+                  changes.push({
+                    code: "ID_CHANGED",
+                    before: hit.paragraph,
+                    after: next.paragraph,
+                  })
+                }
+                _ =>
+                  changes.push({
+                    code: "REMOVED",
+                    before: hit.paragraph,
+                    after: 0,
+                  })
               }
-              _ => changes.push({ code: "REMOVED", before: hit.paragraph, after: 0 })
             }
-          }
         }
       }
       if complete {
         for hit in current.ordered {
           if !old.unique.contains(hit.id) && !paired.contains(hit.id) {
-            changes.push({ code: "ADDED", before: 0, after: hit.paragraph })
+            changes.push({ code: "ADDED", before: 0, after: hit.paragraph, })
           }
         }
       }

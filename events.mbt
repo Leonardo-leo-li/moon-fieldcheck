@@ -4,20 +4,20 @@
 pub(all) struct Issue {
   side : String
   code : String
-  paragraph : Int
-  field : Int
-  related : Int
+  paragraph : Int32
+  field : Int32
+  related : Int32
 }
 
 ///|
 /// Counts use begin order, including unfinished fields.
 #derive(@json.ToJson)
 pub(all) struct Summary {
-  fields : Int
-  citations : Int
-  bibliographies : Int
-  other : Int
-  stable : Int
+  fields : Int32
+  citations : Int32
+  bibliographies : Int32
+  other : Int32
+  stable : Int32
 }
 
 ///|
@@ -25,8 +25,8 @@ pub(all) struct Summary {
 #derive(@json.ToJson)
 pub(all) struct Change {
   code : String
-  before : Int
-  after : Int
+  before : Int32
+  after : Int32
 }
 
 ///|
@@ -38,13 +38,13 @@ pub(all) struct Report {
   after : Summary
   issues : Array[Issue]
   changes : Array[Change]
-  unchanged : Int
+  unchanged : Int32
 }
 
 ///|
 priv struct Frame {
-  ordinal : Int
-  paragraph : Int
+  ordinal : Int32
+  paragraph : Int32
   instruction : StringBuilder
   mut separated : Bool
   mut broken : Bool
@@ -53,7 +53,7 @@ priv struct Frame {
 ///|
 // Decode the envelope separately. Invalid input never becomes an empty
 // document that would make the opposite side appear deleted.
-fn decode(text : String) -> Result[Array[(String, Int, String)], String] {
+fn decode(text : String) -> Result[Array[(String, Int32, String)], String] {
   let events = match read_json(text) {
     Some(Array(events)) => events
     Some(_) => return Err("INVALID_EVENT")
@@ -68,7 +68,10 @@ fn decode(text : String) -> Result[Array[(String, Int, String)], String] {
         }
         match kind {
           "instr" => ()
-          "begin" | "separate" | "end" => if fragment != "" { return Err("INVALID_EVENT") }
+          "begin" | "separate" | "end" =>
+            if fragment != "" {
+              return Err("INVALID_EVENT")
+            }
           _ => return Err("INVALID_EVENT")
         }
         decoded.push((kind, p.to_int(), fragment))
@@ -81,12 +84,16 @@ fn decode(text : String) -> Result[Array[(String, Int, String)], String] {
 
 ///|
 fn read_json(input : StringView) -> @json.Json? {
-  try Some(@json.parse(input, reject_duplicate_keys=true, preserve_number_repr=true)) catch { _ => None }
+  Some(
+    @json.parse(input, reject_duplicate_keys=true, preserve_number_repr=true),
+  ) catch {
+    _ => None
+  }
 }
 
 ///|
 fn frames(
-  events : Array[(String, Int, String)],
+  events : Array[(String, Int32, String)],
   side : String,
   issues : Array[Issue],
 ) -> Array[Frame] {
@@ -96,8 +103,11 @@ fn frames(
     let (kind, paragraph, fragment) = event
     if kind == "begin" {
       let frame : Frame = {
-        ordinal: fields.length() + 1, paragraph, instruction: StringBuilder(),
-        separated: false, broken: false,
+        ordinal: fields.length() + 1,
+        paragraph,
+        instruction: StringBuilder(),
+        separated: false,
+        broken: false,
       }
       fields.push(frame)
       stack.push(frame)
@@ -110,26 +120,35 @@ fn frames(
           "instr" => "ORPHAN_INSTR"
           _ => "ORPHAN_SEPARATE"
         }
-        issues.push({ side, code, paragraph, field: 0, related: 0 })
+        issues.push({ side, code, paragraph, field: 0, related: 0, })
       }
-      Some(top) => {
+      Some(top) =>
         if kind == "end" {
           ignore(stack.pop())
         } else if top.separated {
           top.broken = true
-          let code = if kind == "instr" { "INSTR_AFTER_SEPARATE" } else { "DUPLICATE_SEPARATE" }
-          issues.push({ side, code, paragraph, field: top.ordinal, related: 0 })
+          let code = if kind == "instr" {
+            "INSTR_AFTER_SEPARATE"
+          } else {
+            "DUPLICATE_SEPARATE"
+          }
+          issues.push({ side, code, paragraph, field: top.ordinal, related: 0, })
         } else if kind == "separate" {
           top.separated = true
         } else {
           top.instruction.write_string(fragment)
         }
-      }
     }
   }
   for open in stack {
     open.broken = true
-    issues.push({ side, code: "UNCLOSED_FIELD", paragraph: open.paragraph, field: open.ordinal, related: 0 })
+    issues.push({
+      side,
+      code: "UNCLOSED_FIELD",
+      paragraph: open.paragraph,
+      field: open.ordinal,
+      related: 0,
+    })
   }
   fields
 }

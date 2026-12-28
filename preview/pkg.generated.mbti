@@ -1,0 +1,13 @@
+// Generated file, DON'T EDIT IT
+package "Leonardo-leo-li/moon-fieldcheck/preview"
+
+// Values
+pub fn compare(String, String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

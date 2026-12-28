@@ -1,0 +1,53 @@
+// Generated file, DON'T EDIT IT
+package "Leonardo-leo-li/moon-fieldcheck"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn compare(String, String) -> String
+
+pub fn inspect_fields(String, String) -> Report
+
+// Errors
+
+// Types and methods
+#derive(@json.ToJson)
+pub(all) struct Change {
+  code : String
+  before : Int32
+  after : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct Issue {
+  side : String
+  code : String
+  paragraph : Int32
+  field : Int32
+  related : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct Report {
+  ok : Bool
+  before : Summary
+  after : Summary
+  issues : Array[Issue]
+  changes : Array[Change]
+  unchanged : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct Summary {
+  fields : Int32
+  citations : Int32
+  bibliographies : Int32
+  other : Int32
+  stable : Int32
+}
+
+// Type aliases
+
+// Traits
