@@ -39,3 +39,11 @@ jobs:
           python3 -B tools/test_docx.py
           python3 -B tools/test_roundtrip.py
           moon package --list
+      - name: Verify the new public API on two backends
+        run: |
+          moon run cmd/notes > "$RUNNER_TEMP/out-default"
+          moon run --target js cmd/notes > "$RUNNER_TEMP/out-js"
+          diff -u cmd/notes/expected.txt "$RUNNER_TEMP/out-default"
+          diff -u cmd/notes/expected.txt "$RUNNER_TEMP/out-js"
+      - name: Check results against an independent model
+        run: node tools/check-note-revisions.cjs

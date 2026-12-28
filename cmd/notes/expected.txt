@@ -1,0 +1,2 @@
+Unchanged after moving: 1
+ITEMS_CHANGED note 2 paragraph 2 -> note 1 paragraph 1

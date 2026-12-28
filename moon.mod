@@ -1,6 +1,6 @@
 name = "Leonardo-leo-li/moon-fieldcheck"
 
-version = "0.1.0"
+version = "0.2.0"
 
 readme = "README.md"
 
@@ -10,4 +10,4 @@ license = "MIT"
 
 keywords = [ "docx", "zotero", "citations", "validation" ]
 
-description = "Audit Word field events and compare Zotero citation item sets without returning document text."
+description = "Compare Zotero fields in Word body text, footnotes and endnotes without returning manuscript text."
