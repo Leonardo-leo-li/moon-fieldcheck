@@ -59,6 +59,13 @@ fn decode(text : String) -> Result[Array[(String, Int32, String)], String] {
     Some(_) => return Err("INVALID_EVENT")
     None => return Err("INVALID_JSON")
   }
+  decode_events(events)
+}
+
+///|
+fn decode_events(
+  events : Array[@json.Json],
+) -> Result[Array[(String, Int32, String)], String] {
   let decoded = []
   for event in events {
     match event {
@@ -96,6 +103,7 @@ fn frames(
   events : Array[(String, Int32, String)],
   side : String,
   issues : Array[Issue],
+  offset : Int32,
 ) -> Array[Frame] {
   let stack : Array[Frame] = []
   let fields : Array[Frame] = []
@@ -103,7 +111,7 @@ fn frames(
     let (kind, paragraph, fragment) = event
     if kind == "begin" {
       let frame : Frame = {
-        ordinal: fields.length() + 1,
+        ordinal: offset + fields.length() + 1,
         paragraph,
         instruction: StringBuilder(),
         separated: false,

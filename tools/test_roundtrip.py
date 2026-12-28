@@ -1,7 +1,7 @@
 """Black-box comparison of synthetic Word packages via the public CLI."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import subprocess,sys,json,hashlib
+import subprocess,sys,json,hashlib,zipfile
 
 root=Path(__file__).resolve().parents[1]
 def python(*args):
@@ -32,3 +32,67 @@ with TemporaryDirectory() as tmp:
     malformed=subprocess.run(['node','tools/compare.cjs'],input=b'not-json',capture_output=True,cwd=root)
     assert malformed.returncode and not malformed.stdout
     print('PASS: DOCX to HTML; reverse and identity controls; no overwrite, script or fixture markers.')
+    # Exercise exactly the commands available to authors, including the
+    # body-only API on the same pair so hidden regressions are visible.
+    folder=p/'notes'
+    python('tools/make_examples.py',folder,'--notes').check_returncode()
+    a,b,report=folder/'before.docx',folder/'after.docx',folder/'review.html'
+    orig=digest([a,b])
+    baseline=json.loads(python('tools/compare.py',a,b).stdout)
+    assert baseline==d and 'notes' not in baseline
+    run=python('tools/compare.py',a,b,'--notes','--html',report)
+    run.check_returncode()
+    result=json.loads(run.stdout)
+    sections=result.pop('notes')
+    assert result==baseline
+    ft,en=sections['footnotes'],sections['endnotes']
+    assert '跨区移动可能' in report.read_text(encoding='utf8')
+    assert ft['before_notes']==ft['after_notes']==3 and ft['unchanged']==1
+    assert ft['changes']==[dict(code='ITEMS_CHANGED',before_note=2,before=2,after_note=1,after=1)]
+    assert en['before_notes']==1 and en['after_notes']==0
+    assert en['changes']==[dict(code='REMOVED',before_note=1,before=1,after_note=0,after=0)]
+    body=report.read_text(encoding='utf8')
+    assert '脚注 2 · 第 2 段' in body and '尾注 1 · 第 1 段' in body
+    assert '<script' not in body and digest([a,b])==orig
+    for marker in ['fnkeep','fnedit','endgone','SYNTH','ADDIN',str(p),'Synthetic','ZOTERO_ITEM']:
+        assert marker not in body+run.stdout.decode('utf8')
+    reverse=json.loads(python('tools/compare.py',b,a,'--notes').stdout)['notes']
+    assert reverse['endnotes']['changes'][0]['code']=='ADDED'
+    assert reverse['footnotes']['changes'][0]['after_note']==2
+    same=json.loads(python('tools/compare.py',a,a,'--notes').stdout)['notes']
+    assert all(not r['issues'] and not r['changes'] for r in same.values())
+    assert same['footnotes']['unchanged']==2 and same['endnotes']['unchanged']==1
+    missing=folder/'private-missing.docx'
+    with zipfile.ZipFile(a) as z,zipfile.ZipFile(missing,'x') as bad:
+        for entry in z.namelist():
+            if entry!='word/endnotes.xml':
+                bad.writestr(entry,z.read(entry))
+    dest=folder/'no-output.html'
+    failure=python('tools/compare.py',missing,b,'--notes','--html',dest)
+    assert failure.returncode==2 and not failure.stdout and not dest.exists()
+    assert b'private-missing' not in failure.stderr and b'endgone' not in failure.stderr
+    # A malformed field is local to its own note collection. It must not
+    # suppress a genuine deletion in the body or another note kind.
+    damaged=folder/'damaged.docx'
+    with zipfile.ZipFile(a) as z,zipfile.ZipFile(damaged,'x') as bad:
+        for entry in z.namelist():
+            data=z.read(entry)
+            if entry=='word/footnotes.xml':
+                assert b'w:fldCharType="end"' in data
+                data=data.replace(b'w:fldCharType="end"',b'w:fldCharType="separate"',1)
+            bad.writestr(entry,data)
+    warning=folder/'warning.html'
+    problem=python('tools/compare.py',damaged,b,'--notes','--html',warning)
+    problem.check_returncode()
+    partial=json.loads(problem.stdout)
+    assert partial['changes']==baseline['changes'] and partial['notes']['endnotes']==en
+    ft_bad=partial['notes']['footnotes']
+    assert ft_bad['changes']==ft['changes']
+    assert {(i['note'],i['code']) for i in ft_bad['issues']}=={
+        (3,'UNCLOSED_FIELD'),(3,'DUPLICATE_SEPARATE')}
+    assert '脚注 3 · 第 1 段' in warning.read_text(encoding='utf8')
+    sys.dont_write_bytecode=True
+    from pick import run_pair
+    assert run_pair(a,b,folder/'picker.html',notes=True)==(4,0)
+    assert run_pair(a,b,folder/'picker-default.html')==(2,0)
+    print('PASS: separate body / footnotes / endnotes, anchor order, renumbering, reverse, identity, privacy and missing part.')

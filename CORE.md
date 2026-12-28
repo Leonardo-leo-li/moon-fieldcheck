@@ -35,6 +35,21 @@ const result = JSON.parse(compare('[]', stream))
 console.log(result.changes) // [{code:'ADDED', before:0, after:8}]
 ~~~
 
+## Separate note streams
+
+The original `inspect_fields` and `compare` functions still take two flat event arrays. Use `@audit.inspect_notes(before, after)` for a typed `NoteReport`, `@audit.compare_notes(before, after)` for JSON, or `compareNotes` from the CommonJS adapter. Pass two JSON strings containing arrays of event arrays. Call once for footnotes and separately for endnotes. The caller supplies normal notes in main-text anchor order, with an empty array for every anchored note that contains no fields.
+
+```js
+const {compareNotes} = require('./_build/js/release/build/preview/preview.js')
+const field = [['begin', 2, ''], ['instr', 2, 'PAGE'], ['end', 2, '']]
+const out = JSON.parse(compareNotes(JSON.stringify([[], field]), '[]'))
+console.log(out.before_notes, out.before.other) // 2 1
+```
+
+Each note has its own field stack. A field left open at the end of a note cannot consume the next note's closing delimiter. All fields of one kind share a single index of citation IDs, allowing a citation to change note positions. Ambiguity or structural issues suppress unmatched changes for that kind alone. A note moving without an item change counts as unchanged. A move between the body and a note can surface as two independent changes.
+
+The report adds `before_notes` and `after_notes` for the number of notes on each side. On each change, `before_note` and `after_note` identify the note, while `before` and `after` give the paragraph inside it. Missing positions are zero. On an issue, `note` and `paragraph` identify the location. Field ordinals and related ordinals count all fields within the same note kind in anchor order. Invalid event envelopes fail the entire collection and preserve no partial comparison.
+
 ## Field events
 
 Each event contains exactly three values, in the following order.

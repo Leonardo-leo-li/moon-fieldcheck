@@ -147,5 +147,87 @@ class Fields(unittest.TestCase):
             compare.compare("before.docx", "after.docx", "existing.html")
 
 
+def read_notes(data):
+    with patch.object(Path, "is_file", return_value=True), \
+            patch.object(Path, "open", return_value=io.BytesIO(data)):
+        return doc.read_sections("private-note-filename.docx")
+
+
+def note_doc(body, notes=None, ns=doc.W):
+    parts = []
+    if notes is not None:
+        content = ('<w:footnotes xmlns:w="%s">%s</w:footnotes>' % (ns, notes)).encode()
+        parts.append(("word/footnotes.xml", content))
+    return archive(xml(body, ns), parts)
+
+
+class Notes(unittest.TestCase):
+    anchor = '<w:p><w:r><w:footnoteReference w:id="7"/></w:r></w:p>'
+    plain = '<w:footnote w:id="7"><w:p/></w:footnote>'
+    with_field = '<w:footnote w:id="7"><w:p><w:fldSimple w:instr="PAGE"/></w:p></w:footnote>'
+
+    def test_reference_order_table_paragraphs_and_separator_roles(self):
+        notes = '''
+            <w:footnote w:id="0" w:type="continuationSeparator"><w:p>
+            <w:fldSimple w:instr="IGNORED"/></w:p></w:footnote>
+            <w:footnote w:id="-1" w:type="separator"><w:p/></w:footnote>
+            <w:footnote w:id="704" w:type="continuationNotice"><w:p/></w:footnote>
+            <w:footnote w:id="55"><w:p><w:fldSimple w:instr="ORPHAN"/></w:p></w:footnote>
+            <w:footnote w:id="3"><w:p/><w:tbl><w:tr><w:tc><w:p>
+            <w:fldSimple w:instr="PAGE"/></w:p></w:tc></w:tr></w:tbl></w:footnote>'''
+        for ns in [doc.W, doc.STRICT]:
+            data = note_doc(self.anchor + self.anchor.replace('"7"', '"3"'), notes + self.plain, ns)
+            result = read_notes(data)
+            self.assertEqual(result["footnotes"], [[], [
+                ["begin",2,""], ["instr",2,"PAGE"], ["separate",2,""], ["end",2,""]]])
+            self.assertEqual(result["endnotes"], [])
+            self.assertEqual(result["body"], [])
+
+    def test_dangling_malformed_and_duplicate_notes_fail_closed(self):
+        for notes in [None, '', self.plain.replace('"7"', '"8"'), self.plain + self.plain,
+                      self.plain + self.plain.replace('"7"', '"007"'),
+                      self.plain.replace('<w:p/>', ''),
+                      self.plain.replace('w:id', 'w:type="unknown" w:id'),
+                      self.plain.replace('w:id', 'w:type="separator" w:id'),
+                      self.plain.replace('w:id="7"', ''), self.plain.replace('7', 'secret'),
+                      self.plain.replace('<w:p/>', self.anchor), "<w:bad/>"]:
+            with self.subTest(notes=notes), self.assertRaises(doc.DocxError) as ctx:
+                read_notes(note_doc(self.anchor, notes))
+            self.assertNotIn("secret", str(ctx.exception))
+
+    def test_bad_anchors_and_repeated_references(self):
+        for body in [self.anchor + self.anchor, self.anchor.replace('"7"', '"2147483648"'),
+                     self.anchor.replace('"7"', '"７"'), self.anchor.replace('w:id="7"', ''),
+                     '<w:footnoteReference w:id="7"/>']:
+            with self.assertRaises(doc.DocxError):
+                read_notes(note_doc(body, self.plain))
+        with patch.object(doc, "MAX_NOTES", 0), self.assertRaises(doc.DocxError):
+            read_notes(note_doc(self.anchor, self.plain))
+
+    def test_skipped_anchors_do_not_activate_unused_parts(self):
+        for body in ["", "<w:del>" + self.anchor + "</w:del>",
+                     "<w:tbl><w:tr><w:trPr><w:del/></w:trPr><w:tc>" + self.anchor +
+                     "</w:tc></w:tr></w:tbl>"]:
+            data = archive(xml(body), [("word/footnotes.xml", b"unused and malformed")])
+            self.assertEqual(read_notes(data)["footnotes"], [])
+
+    def test_note_xml_must_use_word_root_and_safe_parser(self):
+        for bad in [b'not XML', xml(""), b'<!DOCTYPE w:footnotes>' +
+                    ('<w:footnotes xmlns:w="%s">%s</w:footnotes>' % (doc.W, self.plain)).encode(),
+                    b'<footnotes xmlns="wrong"/>', b'X' * (doc.MAX_DOCUMENT + 1)]:
+            data = archive(xml(self.anchor), [("word/footnotes.xml",bad)])
+            self.assertEqual(read(data), [])
+            with self.assertRaises(doc.DocxError):
+                read_notes(data)
+
+    def test_combined_body_and_note_limits(self):
+        data = note_doc(self.anchor + '<w:p><w:fldSimple w:instr="NUM"/></w:p>', self.with_field)
+        for limit, n in [("MAX_INSTRUCTIONS", 6), ("MAX_EVENTS", 7)]:
+            with patch.object(doc, limit, n):
+                self.assertEqual(len(read(data)), 4)
+                with self.assertRaises(doc.DocxError):
+                    read_notes(data)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -65,7 +65,7 @@ def _field(paragraph, instruction, display, simple=False):
     _element(_element(paragraph, "r"), "fldChar", fldCharType="end")
 
 
-def xml_document(after):
+def xml_document(after, notes=False):
     root = ET.Element(WORD + "document")
     body = _element(root, "body")
     _text(_element(body, "p"), "Synthetic citation comparison")
@@ -90,11 +90,42 @@ def xml_document(after):
     p = _element(body, "p")
     _field(p, ' ADDIN ZOTERO_BIBL {"uncited":[],"omitted":[],"custom":[]} CSL_BIBLIOGRAPHY ',
            "Synthetic bibliography")
+    if notes:
+        for key in (["98", "57", "90"] if after else ["9", "13", "31"]):
+            _element(_element(_element(body, "p"), "r"), "footnoteReference", id=key)
+        if not after:
+            _element(_element(_element(body, "p"), "r"), "endnoteReference", id="9")
     _element(body, "sectPr")
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def make_examples(folder):
+def note_xml(kind, after):
+    """Reorder the XML definitions and renumber anchors between the two files."""
+    root = ET.Element(WORD + kind + "s")
+    for key, role in [("-1", "separator"), ("0", "continuationSeparator")]:
+        block = _element(root, kind, id=key, type=role)
+        _element(_element(_element(block, "p"), "r"), role)
+    if kind == "endnote":
+        entries = [("9", "endgone", 9, 1)]
+    elif after:
+        entries = [("90", None, 0, 1), ("57", "fnkeep", 6, 1), ("98", "fnedit", 8, 1)]
+    else:
+        entries = [("31", "fnkeep", 6, 1), ("13", "fnedit", 7, 2), ("9", None, 0, 1)]
+    for key, cid, item, n in entries:
+        block = _element(root, kind, id=key)
+        p = _element(block, "p")
+        _element(_element(p, "r"), kind + "Ref")
+        if n == 2:
+            _text(p, "Synthetic opening paragraph.")
+            p = _element(block, "p")
+        if cid:
+            _field(p, _citation(cid, item), "[%d]" % item)
+        else:
+            _text(p, "Synthetic note without fields.")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def make_examples(folder, notes=False):
     dest = Path(folder)
     dest.mkdir(parents=True, exist_ok=True)
     paths = [dest / "before.docx", dest / "after.docx"]
@@ -102,18 +133,33 @@ def make_examples(folder):
         raise FileExistsError()
     for after, path in enumerate(paths):
         with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr("[Content_Types].xml", TYPES)
+            extra = []
+            if notes:
+                extra = ["footnote"] if after else ["footnote", "endnote"]
+            overrides = "".join(
+                '<Override PartName="/word/{0}s.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{0}s+xml"/>'.format(kind)
+                for kind in extra)
+            archive.writestr("[Content_Types].xml", TYPES.replace(b"</Types>", overrides.encode() + b"</Types>"))
             archive.writestr("_rels/.rels", RELS)
-            archive.writestr("word/document.xml", xml_document(after))
+            archive.writestr("word/document.xml", xml_document(after, notes))
+            if extra:
+                relationships = ET.Element("Relationships", xmlns="http://schemas.openxmlformats.org/package/2006/relationships")
+                for kind in extra:
+                    ET.SubElement(relationships, "Relationship", Id="rId" + kind,
+                                  Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/" + kind + "s",
+                                  Target=kind + "s.xml")
+                    archive.writestr("word/" + kind + "s.xml", note_xml(kind, after))
+                archive.writestr("word/_rels/document.xml.rels", ET.tostring(relationships, encoding="utf-8"))
     return paths
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(prog="make_examples.py", description=__doc__)
     parser.add_argument("folder")
+    parser.add_argument("--notes", action="store_true", help="include synthetic footnotes and endnotes")
     args = parser.parse_args()
     try:
-        make_examples(args.folder)
+        make_examples(args.folder, args.notes)
     except (OSError, ValueError):
         sys.exit("Cannot create examples. Choose an empty writable directory.")
     print("Created before.docx and after.docx (synthetic).")

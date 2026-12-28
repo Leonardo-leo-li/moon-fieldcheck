@@ -8,15 +8,15 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from docx_events import DocxError, read_events
+from docx_events import DocxError, read_events, read_sections
 
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
-        raise DocxError("Expected before.docx after.docx [--html new-report.html].")
+        raise DocxError("Expected before.docx after.docx [--notes] [--html new-report.html].")
 
 
-def compare(before, after, html=None):
+def compare(before, after, html=None, *, notes=False):
     args = []
     if html is not None:
         output = Path(html)
@@ -24,7 +24,14 @@ def compare(before, after, html=None):
                 or output.exists() or not output.parent.is_dir()):
             raise DocxError("Choose a new .html file in an existing directory.")
         args = ["--html", str(output.absolute())]
-    payload = {"before": read_events(before), "after": read_events(after)}
+    if notes:
+        payload = {"notes": {}}
+        for side, path in (("before", before), ("after", after)):
+            sections = read_sections(path)
+            payload[side] = sections.pop("body")
+            payload["notes"][side] = sections
+    else:
+        payload = {"before": read_events(before), "after": read_events(after)}
     node = shutil.which("node.exe" if sys.platform == "win32" else "node")
     script = Path(__file__).resolve().with_name("compare.cjs")
     if not node or not script.is_file():
@@ -44,9 +51,11 @@ def main(argv=None):
     parser.add_argument("before")
     parser.add_argument("after")
     parser.add_argument("--html", metavar="NEW_REPORT")
+    parser.add_argument("--notes", action="store_true",
+                        help="also compare anchored footnotes and endnotes in separate sections")
     try:
         args = parser.parse_args(argv)
-        sys.stdout.buffer.write(compare(args.before, args.after, args.html))
+        sys.stdout.buffer.write(compare(args.before, args.after, args.html, notes=args.notes))
         return 0
     except DocxError as error:
         print("MoonFieldCheck:", error, file=sys.stderr)

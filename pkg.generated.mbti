@@ -8,7 +8,11 @@ import {
 // Values
 pub fn compare(String, String) -> String
 
+pub fn compare_notes(String, String) -> String
+
 pub fn inspect_fields(String, String) -> Report
+
+pub fn inspect_notes(String, String) -> NoteReport
 
 // Errors
 
@@ -27,6 +31,37 @@ pub(all) struct Issue {
   paragraph : Int32
   field : Int32
   related : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct NoteChange {
+  code : String
+  before_note : Int32
+  before : Int32
+  after_note : Int32
+  after : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct NoteIssue {
+  side : String
+  code : String
+  note : Int32
+  paragraph : Int32
+  field : Int32
+  related : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct NoteReport {
+  ok : Bool
+  before_notes : Int32
+  after_notes : Int32
+  before : Summary
+  after : Summary
+  issues : Array[NoteIssue]
+  changes : Array[NoteChange]
+  unchanged : Int32
 }
 
 #derive(@json.ToJson)
