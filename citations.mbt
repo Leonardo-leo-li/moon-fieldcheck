@@ -152,12 +152,17 @@ priv struct Document {
 
 ///|
 fn read_document(
-  events : Array[(String, Int32, String)],
+  streams : Array[Array[(String, Int32, String)]],
   side : String,
   issues : Array[Issue],
 ) -> Document {
   let start = issues.length()
-  let fields = frames(events, side, issues)
+  let fields : Array[Frame] = []
+  // Every note gets a separate stack, but matching and duplicate checks
+  // operate across all notes of the same kind, in main-text anchor order.
+  for events in streams {
+    fields.append(frames(events, side, issues, fields.length()))
+  }
   let mut citations = 0
   let mut bibliographies = 0
   let first : Map[String, Int32] = Map::from_array([])

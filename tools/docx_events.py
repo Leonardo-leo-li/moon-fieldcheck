@@ -1,4 +1,4 @@
-"""Read only the main Word document part. No package files are extracted."""
+"""Bounded Word body and optional anchored note reader. No file extraction."""
 
 import stat
 import struct
@@ -17,6 +17,8 @@ MAX_EXPANDED = 128 * 1024 * 1024
 MAX_MEMBERS = 2048
 MAX_INSTRUCTIONS = 2 * 1024 * 1024
 MAX_EVENTS = 60_000
+MAX_NOTES = 10_000
+NOTES = ("footnote", "endnote")
 
 
 class DocxError(ValueError):
@@ -66,53 +68,94 @@ def _main_part(z):
         total += entry.file_size
         if total > MAX_EXPANDED:
             raise DocxError("Uncompressed package exceeds 128 MiB.")
+    return _checked_part(z, PART)
+
+
+def _checked_part(z, name):
     try:
-        part = z.getinfo(PART)
+        part = z.getinfo(name)
     except KeyError:
-        raise DocxError("Missing main Word document part.") from None
+        raise DocxError("Missing referenced Word document part.") from None
     if (part.file_size > MAX_DOCUMENT or part.file_size > 500 * max(1, part.compress_size)
             or part.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
-        raise DocxError("Unsupported or oversized main document part.")
+        raise DocxError("Unsupported or oversized Word document part.")
     return part
+
+
+def _note_id(value):
+    # Join only within the current package. Never send raw Word IDs to Node.
+    if not value or len(value) > 12:
+        raise DocxError("Invalid note identifier.")
+    digits = value[1:] if value.startswith(("-", "+")) else value
+    if not digits.isascii() or not digits.isdigit() or not -(2**31) <= int(value) < 2**31:
+        raise DocxError("Invalid note identifier.")
+    return int(value)
 
 
 class _Body:
     """Stream XML tokens and preserve logical paragraph order, including tables."""
 
-    def __init__(self):
+    def __init__(self, refs=None, kind=None, budget=None):
         self.events = []
-        self.depth = self.nodes = self.skip = self.p_count = self.paragraph = 0
+        self.depth = self.skip = self.p_count = self.paragraph = 0
         self.body = self.seen = False
         self.rows = []
         self.row_properties = 0
         self.ns = ""
         self.fragments = None
-        self.remaining = MAX_INSTRUCTIONS
+        self.budget = budget if budget is not None else {
+            "bytes": MAX_INSTRUCTIONS, "nodes": 250_000, "events": MAX_EVENTS,
+        }
+        self.refs, self.kind = refs, kind
+        self.definitions, self.note_events = set(), {}
 
     def emit(self, kind, text=""):
-        if len(self.events) >= MAX_EVENTS:
+        self.budget["events"] -= 1
+        if self.budget["events"] < 0:
             raise DocxError("Too many field events.")
         if not self.paragraph:
             raise DocxError("Unsupported field outside a paragraph.")
-        self.remaining -= len(text.encode("utf-8"))
-        if self.remaining < 0:
+        self.budget["bytes"] -= len(text.encode("utf-8"))
+        if self.budget["bytes"] < 0:
             raise DocxError("Field instructions exceed 2 MiB.")
         self.events.append([kind, self.paragraph, text])
 
+    def start_note(self, tag, namespace, attrs):
+        if namespace != self.ns or tag != self.kind:
+            raise DocxError("Unexpected note definition.")
+        key = _note_id(attrs.get(self.ns + " id"))
+        if key in self.definitions:
+            raise DocxError("Duplicate note definition.")
+        self.definitions.add(key)
+        role = attrs.get(self.ns + " type", "normal")
+        if role not in ("normal", "separator", "continuationSeparator", "continuationNotice"):
+            raise DocxError("Unsupported note type.")
+        if role != "normal" or key not in self.refs[self.kind]:
+            self.skip = self.depth
+            return
+        self.events = []
+        self.note_events[key] = self.events
+        self.p_count = 0
+        self.body = True
+
     def start(self, name, attrs):
         self.depth += 1
-        self.nodes += 1
-        if self.depth > 128 or self.nodes > 250_000:
+        self.budget["nodes"] -= 1
+        if self.depth > 128 or self.budget["nodes"] < 0:
             raise DocxError("XML structure exceeds safety limits.")
         if self.skip:
             return
         namespace, _, tag = name.rpartition(" ")
         if self.depth == 1:
-            if namespace not in (W, STRICT) or tag != "document":
+            if namespace not in (W, STRICT) or tag != (self.kind + "s" if self.kind else "document"):
                 raise DocxError("Expected a WordprocessingML document.")
             self.ns = namespace
+            self.seen = self.kind is not None
             return
         if self.depth == 2:
+            if self.kind:
+                self.start_note(tag, namespace, attrs)
+                return
             if namespace == self.ns and tag == "body":
                 if self.seen:
                     raise DocxError("Duplicate Word document body.")
@@ -139,13 +182,22 @@ class _Body:
                    "pict", "txbxContent", "sectPr", "pPr", "rPr", "sdtPr", "tblPr",
                    "tcPr", "tblPrEx", "trPrChange"):
             self.skip = self.depth
-        elif tag in ("altChunk", "subDoc", "body", "document"):
+        elif tag in ("altChunk", "subDoc", "body", "document", "footnote", "endnote",
+                     "footnotes", "endnotes"):
             raise DocxError("Unsupported embedded or nested document.")
         elif tag == "p":
             if self.paragraph:
                 raise DocxError("Unsupported nested paragraph.")
             self.p_count += 1
             self.paragraph = self.p_count
+        elif tag in ("footnoteReference", "endnoteReference") and self.refs is not None:
+            if self.kind or not self.paragraph:
+                raise DocxError("Unsupported note anchor location.")
+            anchors = self.refs[tag.removesuffix("Reference")]
+            key = _note_id(attrs.get(self.ns + " id"))
+            if key in anchors or len(anchors) >= MAX_NOTES:
+                raise DocxError("Duplicate or excessive note anchors.")
+            anchors[key] = self.paragraph
         elif tag == "fldChar":
             kind = attrs.get(self.ns + " fldCharType")
             if kind not in ("begin", "separate", "end"):
@@ -182,6 +234,10 @@ class _Body:
                 self.emit("end")
             elif tag == "p":
                 self.paragraph = 0
+            elif self.depth == 2 and self.kind:
+                if not self.p_count:
+                    raise DocxError("A referenced note has no readable paragraphs.")
+                self.body = False
             elif tag == "body":
                 self.body = False
         self.depth -= 1
@@ -191,8 +247,7 @@ def _reject_declarations(*unused):
     raise DocxError("DTD and entity declarations are forbidden.")
 
 
-def _parse(stream):
-    state = _Body()
+def _parse(stream, state):
     parser = expat.ParserCreate(namespace_separator=" ")
     parser.StartElementHandler = state.start
     parser.EndElementHandler = state.end
@@ -203,15 +258,19 @@ def _parse(stream):
     parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
     data = stream.read(MAX_DOCUMENT + 1)
     if len(data) > MAX_DOCUMENT:
-        raise DocxError("Main document exceeds 8 MiB.")
+        raise DocxError("Word document part exceeds 8 MiB.")
     parser.Parse(data, True)
     if not state.seen:
         raise DocxError("Missing Word document body.")
-    return state.events
 
 
 def read_events(path):
     """Return [kind, paragraph, text] events. Malformed field order reaches the core."""
+    return read_sections(path, notes=False)["body"]
+
+
+def read_sections(path, *, notes=True):
+    """Return body and optionally two groups of per-note event arrays in anchor order."""
     try:
         path = Path(path)
         if path.suffix.lower() != ".docx" or not path.is_file():
@@ -219,8 +278,25 @@ def read_events(path):
         with path.open("rb") as stream:
             _check_directory(stream)
             with zipfile.ZipFile(stream) as z:
+                refs = {kind: {} for kind in NOTES} if notes else None
+                body = _Body(refs)
                 with z.open(_main_part(z)) as main:
-                    return _parse(main)
+                    _parse(main, body)
+                result = {"body": body.events}
+                if notes:
+                    for kind, anchors in refs.items():
+                        streams = result[kind + "s"] = []
+                        if not anchors:
+                            continue
+                        part = _checked_part(z, "word/" + kind + "s.xml")
+                        state = _Body(refs, kind, body.budget)
+                        with z.open(part) as stream_part:
+                            _parse(stream_part, state)
+                        for key in anchors:
+                            if key not in state.note_events:
+                                raise DocxError("A note anchor has no matching ordinary note.")
+                            streams.append(state.note_events[key])
+                return result
     except DocxError:
         raise
     except (OSError, EOFError, LookupError, ValueError, RuntimeError, struct.error,

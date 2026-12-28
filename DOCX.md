@@ -39,9 +39,21 @@ no corresponding position on that side. A missing field can result from an
 intentional deletion, an unlinked field or a different ID. Check the draft
 before drawing a conclusion.
 
+## Optional note comparison
+
+Pass `--notes` to both `make_examples.py` and `compare.py` to reproduce the [three-section example](README.md#check-footnotes-and-endnotes). For existing documents, only the comparison command needs the flag. The local chooser asks whether to include notes.
+
+The default Python `read_events(path)` interface still returns the body event array. The new `read_sections(path)` returns a dictionary containing `body`, `footnotes` and `endnotes`. For each kind, the adapter reads the conventional `word/footnotes.xml` or `word/endnotes.xml` part only when it sees an active reference of that kind in the body. It matches references to definitions by Word's internal integer IDs within that single document. IDs are never sent to Node. The reader accepts normal notes with explicit or default type and skips separator, continuation separator and continuation notice entries. It omits unreferenced definitions and references in skipped text such as deleted runs.
+
+Each kind is numbered from 1 by active anchor order. A note without fields still occupies a position. A paragraph's position restarts at 1 in every note, counting blank and table paragraphs. These positions can differ from Word's displayed labels, especially when numbering restarts by section or uses custom marks. Internal storage order and renumbered IDs do not control cross-document matching.
+
+The original stdout JSON keys describe the body. With `--notes`, an additional `notes` object contains independent [reports](CORE.md#separate-note-streams) under `footnotes` and `endnotes`. Inspect each section for issues. The body totals exclude notes. An absent part with no active anchors is valid. A missing referenced part, missing definition, duplicate anchor, duplicate definition, unsupported nested anchor, or referenced note without readable paragraphs stops comparison with exit code 2 before a report is created. A field with a missing end marker inside readable XML is instead reported inside its note kind. A problem there does not suppress changes in a different kind.
+
+The adapter does not resolve custom relationship targets or check every package relationship. It assumes standard Word part paths and does not follow external links. An unreferenced note part is never opened. The synthetic tests check data flow without launching Word or Zotero.
+
 ## What the reader sees
 
-The adapter reads only `word/document.xml` inside each ZIP. It accepts
+The default invocation reads only `word/document.xml` inside each ZIP. It accepts
 Transitional and Strict WordprocessingML namespaces. It numbers body
 paragraphs from one in XML order, including blank paragraphs and paragraphs
 inside tables. These numbers can differ from the paragraph numbers displayed
@@ -60,7 +72,7 @@ by Word. The adapter counts paragraphs even when their only runs are deleted.
   reading of the XML. It does not apply Word's full revision history or
   reconstruct merged paragraphs, moved ranges marked only by bookmarks,
   tracked cell changes or the visible page layout.
-- Headers, footers, comments, footnotes, endnotes, text boxes, drawings,
+- Headers, footers, comments, text boxes, drawings,
   embedded objects and attachments are outside the comparison. There is
   no recovery of plain-text citations. Unsupported body-level alternate
   content, external document chunks, nested paragraphs or missing or
@@ -72,7 +84,7 @@ by Word. The adapter counts paragraphs even when their only runs are deleted.
 
 The reader never extracts ZIP members to disk. It checks the ZIP directory
 first, rejects duplicate names, unsafe paths, symbolic links, encrypted
-members and multi-volume or ZIP64 directories. The main part must use
+members and multi-volume or ZIP64 directories. Each selected part must use
 stored or deflated compression. XML parsing rejects DTDs and external
 entity declarations.
 
@@ -81,9 +93,10 @@ entity declarations.
 | Archive on disk | 32 MiB |
 | ZIP directory size and entries | 2 MiB and 2,048 |
 | Total declared uncompressed size | 128 MiB |
-| Main XML size and compression ratio | 8 MiB and 500 to 1 |
-| XML depth and element count | 128 and 250,000 |
-| Field events and UTF-8 instruction text | 60,000 and 2 MiB |
+| XML size and compression ratio per selected part | 8 MiB and 500 to 1 |
+| XML depth per part and combined element count | 128 and 250,000 |
+| Field events and UTF-8 instruction text across selected parts | 60,000 and 2 MiB |
+| Active anchors per note kind | 10,000 |
 
 The adapter passes a UTF-8 JSON object with `before` and `after` arrays to
 `tools/compare.cjs` over standard input. An event is

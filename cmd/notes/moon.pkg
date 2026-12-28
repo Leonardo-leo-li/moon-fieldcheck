@@ -1,0 +1,6 @@
+import {
+  "Leonardo-leo-li/moon-fieldcheck" @audit,
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")

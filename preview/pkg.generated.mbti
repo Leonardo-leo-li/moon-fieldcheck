@@ -4,6 +4,8 @@ package "Leonardo-leo-li/moon-fieldcheck/preview"
 // Values
 pub fn compare(String, String) -> String
 
+pub fn compare_notes(String, String) -> String
+
 // Errors
 
 // Types and methods

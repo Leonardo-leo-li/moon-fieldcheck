@@ -23,7 +23,7 @@ fn document(text : String, side : String, issues : Array[Issue]) -> Document? {
       issues.push({ side, code, paragraph: 0, field: 0, related: 0, })
       None
     }
-    Ok(events) => Some(read_document(events, side, issues))
+    Ok(events) => Some(read_document([events], side, issues))
   }
 }
 
@@ -41,9 +41,18 @@ fn summarize(doc : Document?) -> Summary {
 /// on either side, compare known shared identifiers but skip unmatched IDs.
 pub fn inspect_fields(before : String, after : String) -> Report {
   let issues : Array[Issue] = []
-  let changes : Array[Change] = []
   let a = document(before, "before", issues)
   let b = document(after, "after", issues)
+  compare_documents(a, b, issues)
+}
+
+///|
+fn compare_documents(
+  a : Document?,
+  b : Document?,
+  issues : Array[Issue],
+) -> Report {
+  let changes : Array[Change] = []
   let mut unchanged = 0
   match (a, b) {
     (Some(old), Some(current)) => {
