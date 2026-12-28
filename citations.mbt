@@ -62,15 +62,37 @@ fn stable_id(id : String) -> Bool {
 }
 
 ///|
+// One literal Word switch, outside the JSON, with a token boundary.
+// The rest must still parse as a single object. Never cut at the last '}'.
+fn citation_payload(raw : StringView) -> StringView {
+  guard raw.strip_suffix("\\* MERGEFORMAT") is Some(prefix) else { return raw }
+  let body = prefix.trim_end(chars=" \t\r\n")
+  if body.length() < prefix.length() {
+    body
+  } else {
+    raw
+  }
+}
+
+///|
 // URI, text key and integer key are separate namespaces. Preserve the
 // numeric lexeme to avoid collisions for integer identifiers above 2^53.
 fn item_key(item : @json.Json) -> String? {
   guard item is Object(data) else { return None }
   match data.get("uris") {
-    Some(Array([String(uri), ..])) =>
-      if uri.trim().length() > 0 {
-        return Some("u:" + uri)
+    Some(Array(values)) => {
+      let uris : Map[String, Bool] = Map::from_array([])
+      for value in values {
+        if value is String(uri) && uri.trim().length() > 0 {
+          uris[uri] = true
+        }
       }
+      if !uris.is_empty() {
+        let keys = uris.keys().to_array()
+        keys.sort()
+        return Some("u:" + @json.to_json(keys).stringify())
+      }
+    }
     _ => ()
   }
   match data.get("id") {
@@ -156,7 +178,7 @@ fn read_document(
       Bibliography => bibliographies += 1
       Citation(raw) => {
         citations += 1
-        let data = match read_json(raw) {
+        let data = match read_json(citation_payload(raw)) {
           Some(Object(data)) => data
           _ => {
             record("BAD_CITATION_JSON", 0)

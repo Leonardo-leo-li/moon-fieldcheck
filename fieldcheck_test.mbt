@@ -250,7 +250,7 @@ test "set comparison ignores ordering, multiplicity, locator and paragraph moves
 }
 
 ///|
-test "first URI takes precedence over library-local IDs" {
+test "URI identifiers take precedence over library-local IDs" {
   let before = doc([citation("x", "[{\"uris\":[\"u1\"],\"id\":99}]")])
   let same = doc([citation("x", "[{\"uris\":[\"u1\"],\"id\":10}]")])
   let changed = doc([citation("x", "[{\"uris\":[\"u2\"],\"id\":99}]")])
@@ -259,6 +259,80 @@ test "first URI takes precedence over library-local IDs" {
     @moon-fieldcheck.inspect_fields(before, changed).changes[0].code,
     "ITEMS_CHANGED",
   )
+}
+
+///|
+test "URI sets ignore order and repetition but preserve membership" {
+  let a = doc([citation("x", "[{\"id\":3,\"uris\":[\"A\",\"B\"]}]")])
+  let b = doc([citation("x", "[{\"id\":3,\"uris\":[\"B\",\"A\"]}]")])
+  let c = doc([citation("x", "[{\"id\":4,\"uris\":[\"A\",\"B\",\"B\"]}]")])
+  let d = doc([citation("x", "[{\"id\":3,\"uris\":[\"A\",\"C\"]}]")])
+  let e = doc([citation("x", "[{\"id\":3,\"uris\":[\"A,B\"]}]")])
+  for other in [b, c] {
+    let report = @moon-fieldcheck.inspect_fields(a, other)
+    assert_eq(report.unchanged, 1)
+    assert_eq(report.changes.length(), 0)
+  }
+  for other in [d, e] {
+    let report = @moon-fieldcheck.inspect_fields(a, other)
+    assert_eq(report.changes[0].code, "ITEMS_CHANGED")
+  }
+}
+
+///|
+test "scan past unusable URIs and fall back on item ID only if needed" {
+  let a = doc([citation("x", "[{\"id\":3,\"uris\":[null,\"  \",4,\"A\"]}]")])
+  let b = doc([citation("x", "[{\"uris\":[\"A\"]}]")])
+  let c = doc([citation("x", "[{\"id\":3,\"uris\":[null,\"  \",4]}]")])
+  assert_eq(@moon-fieldcheck.inspect_fields(a, b).unchanged, 1)
+  assert_eq(@moon-fieldcheck.inspect_fields(c, doc([one("x", 3)])).unchanged, 1)
+}
+
+///|
+test "exact Word MERGEFORMAT switch permits comparisons and genuine removals" {
+  let a = doc([one("keep", 8), one("lost", 7)])
+  let b = encode([
+    ("begin", 1, ""),
+    ("instr", 1, one("keep", 8) + " \\* MERGE"),
+    ("instr", 1, "FORMAT  "),
+    ("separate", 1, ""),
+    ("end", 1, ""),
+  ])
+  let report = @moon-fieldcheck.inspect_fields(a, b)
+  assert_eq(report.issues.length(), 0)
+  assert_eq(report.unchanged, 1)
+  assert_eq(report.changes.length(), 1)
+  assert_eq(report.changes[0].code, "REMOVED")
+  assert_eq(report.changes[0].before, 2)
+}
+
+///|
+test "suffix allowlist never accepts arbitrary trailing data or malformed JSON" {
+  let prefix = one("one", 1).trim_end().to_owned()
+  for
+    tail in [
+      "\\* MERGEFORMAT", " \\* mergeformat", " \\* MERGEFORMAT garbage", " garbage \\* MERGEFORMAT",
+      " \\* MERGEFORMAT \\* MERGEFORMAT", " \\* CHARFORMAT", " {} \\* MERGEFORMAT",
+      " \\*MERGEFORMAT", " \\* MERGEFORMATX",
+    ] {
+    let report = @moon-fieldcheck.inspect_fields(doc([prefix + tail]), "[]")
+    assert_eq(report.issues[0].code, "BAD_CITATION_JSON")
+    assert_eq(report.changes.length(), 0)
+  }
+  let broken = doc(["ADDIN ZOTERO_ITEM CSL_CITATION { \\* MERGEFORMAT"])
+  assert_eq(
+    @moon-fieldcheck.inspect_fields(broken, "[]").issues[0].code,
+    "BAD_CITATION_JSON",
+  )
+}
+
+///|
+test "a switch in a JSON string is still part of the item identifier" {
+  let with_switch = doc([citation("x", "[{\"id\":\"key \\\\* MERGEFORMAT\"}]")])
+  let shorter = doc([citation("x", "[{\"id\":\"key\"}]")])
+  let report = @moon-fieldcheck.inspect_fields(with_switch, shorter)
+  assert_eq(report.issues.length(), 0)
+  assert_eq(report.changes[0].code, "ITEMS_CHANGED")
 }
 
 ///|
