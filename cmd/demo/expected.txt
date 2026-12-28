@@ -1,0 +1,1 @@
+{"ok":true,"before":{"fields":1,"citations":1,"bibliographies":0,"other":0,"stable":1},"after":{"fields":1,"citations":1,"bibliographies":0,"other":0,"stable":1},"issues":[],"changes":[{"code":"ITEMS_CHANGED","before":2,"after":5}],"unchanged":0}
