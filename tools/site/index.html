@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MoonFieldCheck · 两版都写着 [7]</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f7f5ef;--paper:#fffefa;--ink:#1d344d;--grey:#536474;--line:#d4d8d8;--hot:#924627;--jade:#126156}
+body{background:var(--bg);margin:0;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+header,main,footer{width:min(1060px,92vw);margin:auto}
+header,nav,.row,footer,.controls,.tabs,.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,footer,.controls,.top{justify-content:space-between}
+header{border-bottom:1px solid #bbc4c7;padding:14px 0}
+.brand{font-size:20px;display:flex;align-items:center;gap:9px}
+a{color:var(--jade);text-underline-offset:4px}
+nav a{font-size:14px;text-decoration:none;font-weight:600}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3.3vw,38px);line-height:1.32;letter-spacing:-.04em}
+h2{font-size:18px}h3{font-size:16px}p,footer{color:var(--grey)}
+.intro{padding:20px 0 15px}.intro p{margin-top:6px}
+.controls{margin-bottom:14px}.tabs{gap:4px;padding:4px;background:#e5e7e3;border-radius:8px}
+button,select{font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+button{padding:7px 13px;border-radius:6px;background:none;border:0}
+button[aria-pressed=true]{color:white;background:#244767}
+button[aria-pressed=false]:hover{background:white}
+:focus-visible{outline:3px solid #ba5c28;outline-offset:3px}
+select{padding:9px;border:1px solid #a8b4b9;border-radius:7px;max-width:100%;background:white}
+label{display:flex;align-items:center;gap:10px;font-weight:600;max-width:100%}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+article{border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:14px 20px;min-width:0;box-shadow:0 3px 0 #dde1df}
+article .row{padding-bottom:10px;border-bottom:1px solid var(--line)}
+article a{font-size:14px}
+.sample{display:grid;grid-template-columns:1fr max-content;gap:4px 12px;align-items:center;padding:10px 0}
+.sample span{font-size:14px;color:var(--grey)}
+.sample b{grid-column:2;grid-row:1/3;font:600 40px/1.2 Georgia,serif;color:#324d63}
+.sample strong{font-size:17px}
+.token{font-size:14px;margin-top:1px;padding:6px 10px;border-left:3px solid var(--jade);background:#eef4f0}
+.token.changed{background:#fff1de;border-color:#b2582b;color:var(--hot)}
+.caption{margin:12px 0;font-size:13px}
+.result{border-radius:9px;background:#1d3954;color:white;padding:15px 20px 17px}
+.result p{color:#e3edf1}.result .top{align-items:baseline;gap:4px;margin-bottom:5px}
+.result h2{font-size:23px}.result small{font-size:14px;color:#d1e5ee}
+#counts{font-size:14px;margin-top:10px;color:#cae7df}
+#rows:empty{display:none}
+.entry{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin-top:9px;padding-top:8px;border-top:1px solid #ffffff40}
+.entry code{color:#ffdaa6;font-weight:700}.entry span{color:#f9fcfe}
+.result a{color:white}
+details{border-bottom:1px solid var(--line);padding:13px 0}
+summary{cursor:pointer;font-weight:650}details p{margin:9px 0}
+pre{padding:12px;background:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+footer{padding:16px 0 24px;font-size:13px}
+@media(max-width:720px){header{padding:12px 0}.brand{font-size:17px}nav{gap:7px}nav a{font-size:13px}
+nav a:first-child{display:none}.intro{padding:16px 0 12px}.intro p{font-size:14px}
+label,select{min-width:0}label{width:100%;white-space:nowrap;gap:6px}select{flex:1;font-size:14px}
+.controls{gap:9px}.tabs{width:100%}button{font-size:14px;flex:1 0 auto;padding:7px}
+.cards{gap:9px}article{padding:10px}article .row{gap:3px;flex-direction:column;align-items:start;padding-bottom:6px}
+.sample{display:flex;flex-direction:column;align-items:start}.sample b{order:-1;font-size:32px}.sample span{font-size:12px}
+.sample strong{font-size:14px}.token{font-size:13px;overflow-wrap:anywhere;padding:5px 7px}
+.result{padding:12px 14px}.result h2{font-size:20px}.result p{font-size:14px}.entry{font-size:14px}}
+</style>
+</head>
+<body>
+<header><b class="brand"><svg width="27" height="30" viewBox="0 0 29 31" aria-hidden="true"><rect width="29" height="31" rx="5" fill="#214360"/><path d="M11 7H7v17h4m7-17h4v17h-4" stroke="white" stroke-width="2" fill="none"/><circle cx="14.5" cy="15.5" r="3" fill="#ffc282"/></svg>MoonFieldCheck</b>
+<nav><a href="@@REPO@@/blob/@@REF@@/DOCX.md">DOCX 说明</a><a href="@@REPO@@">GitHub ↗</a></nav></header>
+<main>
+<div class="intro"><h1>两版都写着 [7]，引用还是同一篇吗？</h1>
+<p>先看原稿和修订稿，再把核对范围从正文扩到脚注和尾注。MoonBit 在浏览器中重新比较两版的引文域。</p></div>
+<div class="controls">
+<label>修订方式<select id="case">
+<option value="05_swap">替换条目，保留 [7]</option>
+<option value="same_uri">只改数字 ID，保留地址</option>
+<option value="new_id">重建引文标识</option>
+<option value="cross">把脚注引文移到尾注</option>
+<option value="duplicate">复制脚注引文并删减原稿</option>
+<option value="standard">综合修订 · 仓库样例</option>
+</select></label>
+<div role="group" class="tabs" aria-label="核对范围"><button id="plain" aria-pressed="true">只查正文</button><button id="full" aria-pressed="false">正文、脚注和尾注</button></div></div>
+<section class="cards" aria-label="合成文档中的目标引文">
+<article><div class="row"><h2>原稿</h2><a href="before.docx" download>下载 DOCX ↓</a></div>
+<div class="sample"><span>脚注 2 · 第 2 段</span><strong id="beforeTotal">共 6 处引文</strong><b>[7]</b></div>
+<div class="token" id="sourceValue">条目地址末尾　SYNTH007</div></article>
+<article><div class="row"><h2>修订稿</h2><a id="afterDoc" href="05_swap.docx" download>下载 DOCX ↓</a></div>
+<div class="sample"><span id="position"></span><strong id="afterTotal"></strong><b id="marker"></b></div>
+<div class="token" id="targetValue"></div></article>
+</section>
+<p class="caption">卡片展示合成样本的完整引文数和一处示例。下面的报告只统计选中的范围。可下载两份 DOCX 自行复核。</p>
+<noscript>请启用 JavaScript 运行比较。</noscript>
+<section class="result" aria-live="polite" aria-label="核对结果">
+<div class="top"><h2 id="summary">正在核对</h2><small id="coverage"></small></div>
+<p id="explain"></p>
+<div id="rows"></div>
+<div id="counts"></div>
+</section>
+<details><summary>查看当前 JSON 报告</summary><p>此处展示核心返回的计数、位置和提示，不含正文和条目地址。</p>
+<a id="save" download="MoonFieldCheck.json">下载本次结果 ↓</a><pre id="json"></pre></details>
+<details><summary>如何独立复核这个例子？</summary>
+<p>选择「替换条目，保留 [7]」并下载两份文档。用压缩包查看器只读打开文件，在 <code>word/footnotes.xml</code> 中搜索 <code>fnedit</code>，核对其后的 SYNTH007 和 SYNTH008。两边显示文字都是 [7]。</p>
+<p>仓库的 Python 适配器在构建时提取合成 DOCX 的字段事件。页面载入这些事件后，调用编译好的 MoonBit 模块比较，切换时无需上传文件。要检查自己的文档，请按<a href="@@REPO@@/tree/@@REF@@#check-footnotes-and-endnotes">本机运行说明</a>操作。</p>
+<p>脚注和尾注按正文锚点顺序编号，段落在每条注释中单独计数。引文变动需要作者复核。本工具不判断文献真假、页码或排版。合成样本没有经过真实 Zotero 插件编辑验证。</p></details>
+<details><summary>代码和许可</summary><p>Codex 参与实现、测试和演示整理。<a href="@@REPO@@/blob/@@REF@@/VERIFICATION.md">验证步骤</a></p><pre>@@NOTICES@@</pre></details>
+</main>
+<footer><span>合成 DOCX · MoonBit 本地比较</span><a href="@@REPO@@/tree/@@REF@@">查看源码 · @@LABEL@@ ↗</a></footer>
+<script>
+'use strict';
+const engine = { exports: {} };
+(function (module, exports) {
+@@ENGINE@@
+})(engine, engine.exports);
+const events = @@EVENTS@@;
+@@UI@@
+</script></body></html>

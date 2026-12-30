@@ -1,5 +1,11 @@
 # MoonFieldCheck
 
+**[立即体验 · 引文对照](https://leonardo-leo-li.github.io/moon-fieldcheck/)** · [直接查看含脚注和尾注的结果](https://leonardo-leo-li.github.io/moon-fieldcheck/#notes)
+
+两版都有 6 处引文，脚注仍写着 `[7]`。只查正文时报告 0 项变化。切换到「正文、脚注和尾注」，可定位到脚注 2 第 2 段的条目替换。另有五组修订可选，支持下载合成 DOCX 和当前 JSON 报告。
+
+[Try the live comparison](https://leonardo-leo-li.github.io/moon-fieldcheck/) with six synthetic revisions. The build extracts DOCX field events. Compiled MoonBit compares them in your browser when you switch scope or revision. No upload or installation is needed. [Reproduce the browser results](VERIFICATION.md#interactive-comparison).
+
 [0.2.0 changes and reproducible checks](VERIFICATION.md) · [Runnable example](cmd/notes/main.mbt) · [Expected output](cmd/notes/expected.txt)
 
 ```sh

@@ -47,3 +47,31 @@ jobs:
           diff -u cmd/notes/expected.txt "$RUNNER_TEMP/out-js"
       - name: Check results against an independent model
         run: node tools/check-note-revisions.cjs
+      - name: Build and verify the interactive demo
+        run: |
+          python3 -B tools/build_site.py
+          node tools/site/check.cjs
+      - name: Upload the tested site
+        if: github.repository == 'Leonardo-leo-li/moon-fieldcheck' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _build/pages
+
+  deploy:
+    needs: verify
+    if: github.repository == 'Leonardo-leo-li/moon-fieldcheck' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
