@@ -1,4 +1,4 @@
-# MoonFieldCheck 0.2.0 verification
+# MoonFieldCheck 0.2.1 verification
 
 ## Interactive comparison
 
@@ -92,8 +92,9 @@ each original against its own saved copy. Record any differences with the
 Word version, save format and affected section.
 
 **Report label.** The HTML tool in the published 0.2.0 archive displays
-0.1.0 in its header. Only the display label is affected. The repository
-renderer now reads the version from `moon.mod`. Existing reports are unchanged.
+0.1.0 in its header. Only the display label is affected. The 0.2.1
+renderer reads the version from `moon.mod`. Regenerate the report with
+this package to update its header. Existing reports are unchanged.
 
 ## Related work
 
