@@ -2,19 +2,25 @@
 
 **[立即体验 · 引文对照](https://leonardo-leo-li.github.io/moon-fieldcheck/)** · [直接查看含脚注和尾注的结果](https://leonardo-leo-li.github.io/moon-fieldcheck/#notes)
 
-两版都有 6 处引文，脚注仍写着 `[7]`。只查正文时报告 0 项变化。切换到「正文、脚注和尾注」，可定位到脚注 2 第 2 段的条目替换。另有五组修订可选，支持下载合成 DOCX 和当前 JSON 报告。
+MoonFieldCheck 用 MoonBit 比较两份 Word 文稿中的 Zotero 引文域，标出条目变化和所在段落。
+
+**脚注仍显示 `[7]`，引用的还是同一篇文献吗？** 在 `05_swap` 合成示例里，两版各有 6 处引文。只查正文时报告 0 项变化。切换到「正文、脚注和尾注」，就能看到脚注 2 第 2 段的条目替换。可下载合成 DOCX 和当前 JSON 报告复核。
 
 [Try the live comparison](https://leonardo-leo-li.github.io/moon-fieldcheck/) with six synthetic revisions. The build extracts DOCX field events. Compiled MoonBit compares them in your browser when you switch scope or revision. No upload or installation is needed. [Reproduce the browser results](VERIFICATION.md#interactive-comparison).
 
-[0.2.0 changes and reproducible checks](VERIFICATION.md) · [Runnable example](cmd/notes/main.mbt) · [Expected output](cmd/notes/expected.txt)
+[Mooncakes 0.2.1](https://mooncakes.io/docs/Leonardo-leo-li/moon-fieldcheck@0.2.1) · [Verification](VERIFICATION.md) · [Runnable example](cmd/notes/main.mbt) · [Expected output](cmd/notes/expected.txt)
+
+Add the library to an existing MoonBit project.
 
 ```sh
-moon add Leonardo-leo-li/moon-fieldcheck@0.2.0
+moon add Leonardo-leo-li/moon-fieldcheck@0.2.1
 ```
 
-To run the examples below, use the source checkout from the [repository](https://github.com/Leonardo-leo-li/moon-fieldcheck).
+Run the examples below from the root of this repository or the extracted 0.2.1 package.
 
 Compare two Word drafts locally for missing or changed Zotero citation fields. MoonBit reconstructs nested field instructions, identifies comparable citations and reports structural issues. The report includes locations and counts, without manuscript text or source IDs. A missing field may have been deliberately removed.
+
+Version 0.2.1 reads the HTML report header from `moon.mod` and includes the synthetic comparison demo. The citation comparison API is unchanged.
 
 ## Run the synthetic example
 
@@ -37,7 +43,7 @@ Open the new HTML file. Paragraph 3 is missing a citation and paragraph 4 refere
 
 ## Check footnotes and endnotes
 
-This source tree adds an optional note comparison. Build the JS adapter from the same checkout before running it. The default command continues to compare only the body. To try the three-section report with a fresh synthetic pair, run the following.
+Build the JS adapter from the same checkout before comparing notes. The default command continues to compare only the body. To try the three-section report with a fresh synthetic pair, run the following.
 
 ```sh
 moon build --target js --release preview
@@ -52,6 +58,8 @@ The example renumbers notes and deliberately stores them in a different order fr
 The [MoonBit API and event schema](CORE.md) work without the Word adapter. [The adapter](DOCX.md) reads the main DOCX part and optionally the referenced note parts, feeding field events to the compiled core via stdin. It includes table paragraphs, skips tracked deletions and does not cover headers or bibliography contents. It rejects unsupported structures. A plain-text reference no longer carries an active field. Missing or ambiguous IDs limit what can be established. Check both originals before attributing a change. Do not share real documents, intermediate events or private reports in public issues.
 
 ## 中文速查
+
+0.2.1 生成的 HTML 报告从 `moon.mod` 读取版本号，修正了旧版页眉误标。已有报告保留原样，需要新页眉时请另选文件名重新生成。
 
 默认核对正文，表格内的段落也计数。需要检查脚注和尾注时，运行命令加上 `--notes`，或在本地文件选择器中选择同时核对。脚注、尾注分别按它们在正文中的出现顺序编号，每条注释内部的段落从 1 开始计数。若 Word 按节重新编号，请按正文锚点核对。正文、脚注、尾注各自匹配，同一引文从正文移入脚注可能分别显示缺失与新增。
 
